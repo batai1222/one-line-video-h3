@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# PyInstaller build artifacts
+build/
+dist/
+*.spec
+*.exe
+
+# Local runtime secrets, settings & generated media
+*.dpapi
+settings.json
+jobs.json
+download-folder.json
+thumbs/
+videos/
+*.mp4
+*.part
+.env
+.env.*
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

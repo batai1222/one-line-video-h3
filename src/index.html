@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>一句成片 · MiniMax-H3</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span>一句成片</span>
+    </div>
+    <div class="top-actions">
+      <div class="task-menu" id="taskMenu">
+        <button class="connection" type="button" id="openHistory" aria-haspopup="dialog" aria-controls="historyDialog">
+          <span>生成任务</span>
+          <span class="nav-badge" id="activeBadge" hidden>0</span>
+        </button>
+        <div class="task-popup" id="taskPopup" hidden>
+          <section class="panel task-panel" aria-label="最近任务">
+            <div class="section-head compact">
+              <h2>生成任务</h2>
+              <span class="format" id="popupCount"></span>
+            </div>
+            <p class="history-note" id="popupEmpty">提交后，任务会出现在这里。</p>
+            <ul class="history-list task-list" id="popupTaskList" hidden></ul>
+          </section>
+        </div>
+      </div>
+      <button class="connection" type="button" id="openServer" aria-haspopup="dialog">服务器状态</button>
+      <button class="connection" type="button" id="connection">
+        <span class="dot"></span>
+        <span id="connectionText">连接设置</span>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <p class="engine">MINIMAX H3<span></span>视频与同步声音生成</p>
+      <h1>想拍点什么？</h1>
+      <p class="intro">写下你想看到的画面，可搭配首尾帧或多张参考图；支持拖拽或 Ctrl+V 直接粘贴图片。</p>
+    </div>
+
+    <div class="workspace">
+      <form id="generator" class="panel editor" novalidate>
+        <div class="mode-bar" role="tablist" aria-label="生成模式">
+          <button type="button" class="mode-tab" id="modeStandard" role="tab" aria-selected="true" data-mode="standard">文 / 首尾帧</button>
+          <button type="button" class="mode-tab" id="modeReference" role="tab" aria-selected="false" data-mode="reference">多图参考 <span class="mini-tag" id="refTag">角色一致</span></button>
+        </div>
+
+        <div class="section-head">
+          <h2 id="promptLabel">画面描述</h2>
+          <div class="head-actions">
+            <span class="char-count" id="charCount">0 / 8000</span>
+            <button class="text-button" id="example" type="button">填入示例</button>
+            <button class="text-button muted-btn" id="clearPrompt" type="button" hidden>清空</button>
+          </div>
+        </div>
+        <textarea id="prompt" aria-labelledby="promptLabel" maxlength="8000" required placeholder="例：一艘红色纸船顺着溪水缓缓漂流，阳光在水面闪动，镜头贴近水面跟拍，能听见轻柔的流水声。（Ctrl+Enter 快速生成）"></textarea>
+
+        <div class="prompt-chips" id="promptChips" aria-label="快捷修饰词">
+          <button type="button" class="chip" data-append="，真实电影质感，自然光影">电影质感</button>
+          <button type="button" class="chip" data-append="，固定镜头，平视中景">固定镜头</button>
+          <button type="button" class="chip" data-append="，镜头缓慢推进，运动平滑自然">缓慢推进</button>
+          <button type="button" class="chip" data-append="，口型与自然普通话对白同步">同步对白</button>
+          <button type="button" class="chip" data-append="，保留自然环境音，无背景音乐">自然环境音</button>
+          <button type="button" class="chip" data-append="，画面干净，没有文字和水印">无文字水印</button>
+        </div>
+
+        <div id="mismatchBanner" class="mismatch-banner" hidden>
+          <span id="mismatchText"></span>
+          <button type="button" class="text-button" id="applyMismatch">一键匹配</button>
+        </div>
+
+        <!-- Standard mode: First & Last frame -->
+        <div id="standardImageBox" class="image-section">
+          <div class="image-row">
+            <div class="image-slot-wrap">
+              <div class="field-heading">
+                <label for="firstImage">首帧图片</label>
+                <button class="help" type="button" aria-label="首帧图片说明" data-help="给模型一张图作为开头参考。支持点击选择、拖拽进来或直接 Ctrl+V 粘贴截图。只想用文字生成时可留空。">?</button>
+              </div>
+              <div class="image-field" id="firstDropZone" data-slot="first">
+                <label class="image-picker" for="firstImage">
+                  <img id="firstThumb" class="thumb" alt="首帧预览" hidden>
+                  <span class="image-icon" id="firstIcon" aria-hidden="true">＋</span>
+                  <span class="image-meta">
+                    <span class="image-name" id="firstImageName">选图 / 拖入 / 粘贴</span>
+                    <small class="image-dim" id="firstImageDim" hidden></small>
+                  </span>
+                </label>
+                <input type="file" id="firstImage" accept="image/png,image/jpeg,image/webp">
+                <button type="button" id="removeFirst" class="icon-remove" aria-label="移除首帧图片" title="移除" hidden>×</button>
+              </div>
+            </div>
+
+            <div class="image-slot-wrap">
+              <div class="field-heading">
+                <label for="lastImage">尾帧图片</label>
+                <button class="help" type="button" aria-label="尾帧图片说明" data-help="给模型一张图作为结尾参考。需要先加首帧，模型会尝试生成从开头到结尾的平滑过渡。">?</button>
+              </div>
+              <div class="image-field" id="lastDropZone" data-slot="last">
+                <label class="image-picker" for="lastImage">
+                  <img id="lastThumb" class="thumb" alt="尾帧预览" hidden>
+                  <span class="image-icon" id="lastIcon" aria-hidden="true">＋</span>
+                  <span class="image-meta">
+                    <span class="image-name" id="lastImageName">选图 / 拖入 / 粘贴</span>
+                    <small class="image-dim" id="lastImageDim" hidden></small>
+                  </span>
+                </label>
+                <input type="file" id="lastImage" accept="image/png,image/jpeg,image/webp">
+                <button type="button" id="removeLast" class="icon-remove" aria-label="移除尾帧图片" title="移除" hidden>×</button>
+              </div>
+            </div>
+          </div>
+          <div id="matchAspectBar" class="match-aspect-bar" hidden>
+            <span id="matchAspectInfo"></span>
+            <button type="button" class="text-button" id="matchAspectBtn">按首帧匹配画幅</button>
+          </div>
+        </div>
+
+        <!-- Reference mode: 1-9 Reference images -->
+        <div id="refImageBox" class="image-section" hidden>
+          <div class="field-heading">
+            <label for="refImagesInput">参考图片（1–9 张）</label>
+            <button class="help" type="button" aria-label="多图参考说明" data-help="上传人物、道具或场景参考图。在提示词中用 <Picture 1>、<Picture 2> 指代对应图片（点击下方图片标签即可一键插入），可保持主角外貌与物品一致。">?</button>
+            <span class="format ref-hint">点击标签即可插入 &lt;Picture N&gt;</span>
+          </div>
+          <div class="ref-grid" id="refGrid"></div>
+          <div class="ref-controls">
+            <div class="image-field ref-drop" id="refDropZone">
+              <label class="image-picker" for="refImagesInput">
+                <span class="image-icon" aria-hidden="true">＋</span>
+                <span class="image-name" id="refAddLabel">添加参考图片（可多选 / 拖入 / Ctrl+V 粘贴）</span>
+              </label>
+              <input type="file" id="refImagesInput" accept="image/png,image/jpeg,image/webp" multiple>
+            </div>
+            <div class="ref-size-row">
+              <div class="field-heading inline-head">
+                <label for="refImageSize">参考图精度</label>
+                <button class="help" type="button" aria-label="参考图精度说明" data-help="匹配画幅(推荐)：速度更快；高保真：保留最高细节但采样会慢数倍。">?</button>
+              </div>
+              <select id="refImageSize">
+                <option value="match">匹配画幅（推荐 · 快）</option>
+                <option value="max">高保真 2K（慢）</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- High-frequency controls visible right on main screen -->
+        <div class="quick-controls">
+          <div class="quick-group">
+            <div class="field-heading">
+              <span>画幅</span>
+              <button class="help" type="button" aria-label="画幅说明" data-help="选横屏、竖屏、方形或高清。像素越大，通常生成时间越长。">?</button>
+            </div>
+            <div class="pill-group" id="presetPills" role="radiogroup" aria-label="画幅选择">
+              <button type="button" class="pill active" data-preset="768x448">横屏</button>
+              <button type="button" class="pill" data-preset="448x768">竖屏</button>
+              <button type="button" class="pill" data-preset="640x640">方形</button>
+              <button type="button" class="pill" data-preset="1280x736">高清横屏</button>
+              <button type="button" class="pill" data-preset="custom">自定义</button>
+            </div>
+          </div>
+          <div class="quick-row-2">
+            <div class="quick-group">
+              <div class="field-heading">
+                <span>时长</span>
+                <button class="help" type="button" aria-label="视频时长说明" data-help="成片播放秒数。先试效果建议选 5 秒，等待更短；高级设置里可微调精确帧数。">?</button>
+              </div>
+              <div class="pill-group" id="durationPills" role="radiogroup" aria-label="时长选择">
+                <button type="button" class="pill active" data-frames="124">5 秒</button>
+                <button type="button" class="pill" data-frames="243">10 秒</button>
+                <button type="button" class="pill" data-frames="362">15 秒</button>
+              </div>
+            </div>
+            <div class="quick-group audio-quick">
+              <div class="field-heading">
+                <span>同步声音</span>
+                <button class="help" type="button" aria-label="输出声音说明" data-help="开启后，成片会带模型同步生成的对白与环境音；只要静音画面可关闭。">?</button>
+              </div>
+              <label class="toggle-pill">
+                <input id="audio" type="checkbox" checked>
+                <span id="audioLabel">已开启</span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <details id="advanced">
+          <summary>高级设置 <span id="summary">约 5.2 秒 · 768 × 448 · 20 步</span></summary>
+          <div class="settings">
+            <div class="field-grid" id="customSize" hidden>
+              <label>宽度（像素，32 的倍数）<input id="width" type="number" min="256" max="1920" step="32" value="768" required></label>
+              <label>高度（像素，32 的倍数）<input id="height" type="number" min="256" max="1920" step="32" value="448" required></label>
+            </div>
+            <div class="field-grid">
+              <div>
+                <div class="field-heading"><label for="frames">精确帧数</label><button class="help" type="button" aria-label="精确帧数说明" data-help="24 FPS 下的总帧数（124–362，步长 17）。">?</button></div>
+                <select id="frames"></select>
+              </div>
+              <div>
+                <div class="field-heading"><label for="seed">随机种子</label><button class="help" type="button" aria-label="随机种子说明" data-help="留空时每次随机。填入上次的种子可复现相近构图与运动。">?</button></div>
+                <input id="seed" type="number" min="0" max="9007199254740991" step="1" placeholder="留空随机">
+              </div>
+              <div>
+                <div class="field-heading"><label for="steps">采样步数</label><button class="help" type="button" aria-label="采样步数说明" data-help="模型逐步去噪的次数。默认 20 步；步数越高通常越慢。">?</button></div>
+                <input id="steps" type="number" min="1" max="100" step="1" value="20" required>
+              </div>
+              <div>
+                <div class="field-heading"><label for="denoise">降噪强度</label><button class="help" type="button" aria-label="降噪强度说明" data-help="设为 1 时从完整噪声范围开始，一般建议保持 1。">?</button></div>
+                <input id="denoise" type="number" min="0.01" max="1" step="0.01" value="1" required>
+              </div>
+              <div>
+                <div class="field-heading"><label for="sampler">采样器</label><button class="help" type="button" aria-label="采样器说明" data-help="决定每一步如何更新画面。默认 res_multistep。">?</button></div>
+                <select id="sampler"></select>
+              </div>
+              <div>
+                <div class="field-heading"><label for="scheduler">调度器</label><button class="help" type="button" aria-label="调度器说明" data-help="控制每一步的噪声日程。默认 simple。">?</button></div>
+                <select id="scheduler"></select>
+              </div>
+            </div>
+            <div class="field-heading">
+              <button type="button" class="text-button" id="reset">恢复默认设置</button>
+              <button class="help" type="button" aria-label="恢复默认设置说明" data-help="把画幅、时长、采样等参数恢复为初始值，已写的提示词和图片会保留。">?</button>
+            </div>
+          </div>
+        </details>
+
+        <p id="formError" class="error" role="alert" hidden></p>
+        <button id="generate" class="primary" type="submit" disabled><span aria-hidden="true">✦</span> 生成视频</button>
+      </form>
+
+      <div class="results-column">
+        <section id="mainResultPanel" class="panel result" aria-labelledby="resultTitle">
+          <div class="section-head">
+            <h2 id="resultTitle">视频预览</h2>
+            <span class="format" id="mainSpec">MP4 · 24 FPS</span>
+          </div>
+          <div id="mainStage" class="stage" data-state="empty">
+            <div class="stage-grid" aria-hidden="true"></div>
+            <div class="stage-lines" aria-hidden="true"></div>
+            <div id="mainStageLabel" class="stage-label">
+              <span class="play-symbol" aria-hidden="true"></span>
+              <strong id="mainStatusTitle">等待生成</strong>
+              <p id="mainStatusText" aria-live="polite">生成完成后，视频会自动保存到本机并在这里播放。</p>
+              <div id="mainProgressWrap" class="progress-wrap" hidden>
+                <div class="progress-track"><div id="mainProgressBar" class="progress-bar"></div></div>
+                <span id="mainProgressPct" class="progress-pct"></span>
+              </div>
+              <p id="mainElapsed" class="elapsed" hidden></p>
+              <div class="stage-actions">
+                <button id="mainRetryBtn" class="text-button" type="button" hidden>重新查询任务</button>
+                <button id="mainCancelBtn" class="text-button danger-text" type="button" hidden>取消任务</button>
+              </div>
+            </div>
+            <video id="mainVideo" controls playsinline preload="metadata" hidden></video>
+          </div>
+          <div class="result-footer" id="mainFooter" hidden>
+            <div class="footer-left">
+              <button type="button" class="text-button" id="mainReuseBtn">复用参数</button>
+              <button type="button" class="text-button" id="mainOpenFolderBtn">打开位置</button>
+            </div>
+            <div class="download-actions">
+              <button class="download" id="mainDownloadBtn" type="button">下载视频</button>
+              <button class="text-button" id="mainChangeFolderBtn" type="button">更改位置</button>
+            </div>
+          </div>
+          <p id="mainSavedPath" class="history-note saved-path" hidden></p>
+          <p id="mainDownloadFeedback" class="history-note saved-path feedback-ok" role="status" hidden></p>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <div id="fieldHelp" class="field-help" role="tooltip" hidden></div>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <!-- Full-window Task Center (fills app content area, no duplicate headings, no overflow) -->
+  <dialog id="historyDialog" class="task-fullscreen" aria-labelledby="historyTitle">
+    <div class="full-header">
+      <div class="full-header-left">
+        <h2 id="historyTitle">生成任务</h2>
+        <span class="format" id="fullCount"></span>
+        <div class="filter-tabs" id="taskFilterTabs" role="tablist">
+          <button type="button" class="filter-tab active" data-filter="all">全部</button>
+          <button type="button" class="filter-tab" data-filter="active">进行中</button>
+          <button type="button" class="filter-tab" data-filter="complete">已完成</button>
+        </div>
+      </div>
+      <button class="text-button" type="button" id="closeHistory" autofocus>返回生成</button>
+    </div>
+
+    <div class="task-full-body">
+      <aside class="full-sidebar">
+        <p class="history-note" id="fullEmpty" hidden>暂无符合条件的任务。</p>
+        <ul class="history-list full-list" id="fullTaskList" aria-label="任务列表"></ul>
+      </aside>
+
+      <section class="full-detail" id="fullDetail">
+        <div class="detail-prompt-card" id="detailPromptCard" hidden>
+          <p class="full-prompt" id="fullPrompt"></p>
+          <div class="detail-meta-bar">
+            <div class="param-tags" id="detailParamTags"></div>
+            <div class="prompt-tools">
+              <button type="button" class="text-button" id="copyPromptBtn">复制提示词</button>
+              <button type="button" class="text-button" id="detailReuseBtn">复用全部参数</button>
+            </div>
+          </div>
+          <div class="detail-thumbs" id="detailThumbs" hidden></div>
+        </div>
+
+        <div id="detailStage" class="stage detail-stage" data-state="empty">
+          <div class="stage-grid" aria-hidden="true"></div>
+          <div class="stage-lines" aria-hidden="true"></div>
+          <div id="detailStageLabel" class="stage-label">
+            <span class="play-symbol" aria-hidden="true"></span>
+            <strong id="detailStatusTitle">请选择左侧任务</strong>
+            <p id="detailStatusText" aria-live="polite">点击左侧任意任务查看进度或播放成片。</p>
+            <div id="detailProgressWrap" class="progress-wrap" hidden>
+              <div class="progress-track"><div id="detailProgressBar" class="progress-bar"></div></div>
+              <span id="detailProgressPct" class="progress-pct"></span>
+            </div>
+            <p id="detailElapsed" class="elapsed" hidden></p>
+            <div class="stage-actions">
+              <button id="detailRetryBtn" class="text-button" type="button" hidden>重新查询任务</button>
+              <button id="detailCancelBtn" class="text-button danger-text" type="button" hidden>取消任务</button>
+            </div>
+          </div>
+          <video id="detailVideo" controls playsinline preload="metadata" hidden></video>
+        </div>
+
+        <div class="detail-footer">
+          <div class="result-footer" id="detailFooter" hidden>
+            <div class="footer-left">
+              <button type="button" class="text-button" id="detailOpenFolderBtn" hidden>打开位置</button>
+              <button type="button" class="text-button danger-text" id="detailDeleteBtn">删除记录</button>
+              <span class="delete-confirm" id="deleteConfirmWrap" hidden>
+                <span>确认删除？</span>
+                <button type="button" class="text-button danger-text" id="confirmDeleteRecordBtn">仅删记录</button>
+                <button type="button" class="text-button danger-text" id="confirmDeleteAllBtn" hidden>连同视频删除</button>
+                <button type="button" class="text-button muted-btn" id="cancelDeleteBtn">取消</button>
+              </span>
+            </div>
+            <div class="download-actions" id="detailDownloadActions" hidden>
+              <button class="download" id="detailDownloadBtn" type="button">下载视频</button>
+              <button class="text-button" id="detailChangeFolderBtn" type="button">更改位置</button>
+            </div>
+          </div>
+          <div class="detail-paths">
+            <p id="detailSavedPath" class="history-note saved-path" hidden></p>
+            <p id="detailDownloadFeedback" class="history-note saved-path feedback-ok" role="status" hidden></p>
+          </div>
+        </div>
+      </section>
+    </div>
+  </dialog>
+
+  <!-- Server Status Dialog -->
+  <dialog id="serverDialog" aria-labelledby="serverTitle">
+    <div class="section-head">
+      <h2 id="serverTitle">服务器状态</h2>
+      <button class="text-button" type="button" id="closeServer">关闭</button>
+    </div>
+    <p id="serverSummary" class="server-summary" role="status"></p>
+    <div id="serverMetrics" class="server-metrics" hidden>
+      <div class="metric-row" id="gpuMetric" hidden>
+        <div class="metric-head"><span id="gpuName">GPU</span><span id="gpuText"></span></div>
+        <div class="metric-track"><div id="gpuBar" class="metric-bar"></div></div>
+      </div>
+      <div class="metric-row" id="ramMetric" hidden>
+        <div class="metric-head"><span>内存</span><span id="ramText"></span></div>
+        <div class="metric-track"><div id="ramBar" class="metric-bar"></div></div>
+      </div>
+      <p class="history-note" id="serverEstWait" hidden></p>
+    </div>
+    <ul id="serverPositions" class="server-pos-list"></ul>
+    <div class="dialog-footer-row">
+      <button class="text-button" type="button" id="refreshServer">刷新状态</button>
+      <span class="format" id="wsStatusHint"></span>
+    </div>
+  </dialog>
+
+  <!-- Connection / Login Dialog -->
+  <dialog id="loginDialog">
+    <form id="loginForm">
+      <div class="section-head">
+        <h2>连接 MiniMax-H3</h2>
+        <button type="button" class="text-button" id="closeDialog" aria-label="关闭连接设置">关闭</button>
+      </div>
+      <p class="dialog-intro">填入你拿到的服务器地址、用户名和密钥即可连接。勾选记住后将通过 Windows DPAPI 加密保存在本机。</p>
+      <label>服务器地址<input id="baseUrl" type="url" placeholder="https://your-server-address" required maxlength="300"></label>
+      <label>用户名<input id="username" autocomplete="username" placeholder="填写分配的用户名" maxlength="120"></label>
+      <label>密钥 / 密码<input id="password" type="password" autocomplete="current-password" placeholder="填写分配的密钥或密码" maxlength="1024"></label>
+      <label class="check remember"><input id="remember" type="checkbox" checked>用 Windows 加密记住密钥</label>
+      <label class="check remember"><input id="useProxy" type="checkbox">跟随系统代理（默认直连原站）</label>
+      <p id="loginError" class="error" role="alert" hidden></p>
+      <button id="loginButton" class="primary" type="submit">连接</button>
+      <button type="button" id="logout" class="text-button" hidden>断开连接并清除已保存密码</button>
+    </form>
+  </dialog>
+</body>
+</html>
