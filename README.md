@@ -1,6 +1,6 @@
 # 一句成片 · MiniMax-H3（Windows 桌面版）
 
-## [点此直接下载 Windows 完整版（一句成片-MiniMax-H3.exe）](https://github.com/batai1222/one-line-video-h3/releases/download/v1.0.0/%E4%B8%80%E5%8F%A5%E6%88%90%E7%89%87-MiniMax-H3.exe)
+## [点此直接下载 Windows 完整版（一句成片-MiniMax-H3.exe）](https://github.com/batai1222/one-line-video-h3/releases/download/v1.0.0/One-Line-Video-MiniMax-H3.exe)
 
 面向共享 ComfyUI **MiniMax-H3** GPU 服务器的开箱即用 Windows 客户端。无需安装 Python，无需看懂 ComfyUI 节点——下载一个 `.exe`，填好服务器地址和密钥就能直接一句话生成视频。
 
@@ -8,7 +8,7 @@
 
 ## 连接与使用
 
-1. 点击上方的下载链接，保存 EXE 到电脑上。
+1. 点击上方的下载链接，保存 `One-Line-Video-MiniMax-H3.exe` 到电脑上。
 2. 双击运行（支持 Windows 10 / 11 64 位，免安装）。
 3. 首次打开点击右上角 **「连接设置」**：
    - 填入你拿到的 **服务器地址**、**用户名** 和 **密钥 / 密码**；
